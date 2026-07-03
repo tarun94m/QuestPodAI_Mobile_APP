@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, StyleSheet, ScrollView, Pressable, Alert } from "react-native";
+import { View, Text, StyleSheet, ScrollView, Pressable, Alert, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -14,12 +14,21 @@ export default function Profile() {
   if (!user) return null;
 
   const logout = () => {
+    const doLogout = async () => {
+      await signOut();
+      router.replace("/login");
+    };
+    if (Platform.OS === "web") {
+      // Alert.alert is a no-op on react-native-web
+      const w = (globalThis as any).window;
+      if (w?.confirm?.("Log out? You will need to sign in again.")) {
+        doLogout();
+      }
+      return;
+    }
     Alert.alert("Log out?", "You will need to sign in again.", [
       { text: "Cancel", style: "cancel" },
-      { text: "Log out", style: "destructive", onPress: async () => {
-        await signOut();
-        router.replace("/login");
-      } },
+      { text: "Log out", style: "destructive", onPress: doLogout },
     ]);
   };
 
