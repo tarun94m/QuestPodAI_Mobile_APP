@@ -1,0 +1,41 @@
+{
+  "summary": "Iteration 3 — targeted verification of the demo login race-condition bug fix (login.tsx: removed explicit router.replace after signInDemo/signIn, replaced with useEffect on `user` from useAuth so navigation happens only after React commits setUser). Results: BUG IS FIXED for all 3 roles on the web preview (mobile viewport 390x844). Student demo → 'Good morning, Rahul' dashboard + AI Coach recommendation card + tabs Home/Courses/AI Hub/Placement/Profile. Teacher demo → 'Good morning, Dr.' dashboard + AI Copilot summary + tabs Home/Courses/Marks/Attendance/Profile. Admin demo → 'Good morning, Admin' dashboard + Students/Teachers/Courses/Drives KPI cards + tabs Home/Analytics/Users/Profile. Zero bounce-back to /login after tap. Persistence verified: page reload after each demo login keeps the user on the correct role dashboard (localStorage session_token round-trip via secureGet). Regression smoke on backend auth endpoints — 8/8 pytest tests still green (test_root, test_seed_idempotent, test_demo_login_student, test_demo_login_bad_email, test_me, test_me_no_token, test_complete_profile, test_invalid_session_id_returns_401). Only pre-existing non-blocking RN-Web console warnings (props.pointerEvents deprecated, transform-origin) — carried over from iterations 1 and 2 and already noted.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "profile.tsx logout Alert", "issue": "Alert.alert() is a no-op in react-native-web (see /app/frontend/node_modules/react-native-web/dist/exports/Alert/index.js — `static alert() {}`). Consequence: on the web preview the 'Log out' confirmation never renders and signOut() never fires, so users cannot log out from the web build. On native iOS/Android this works fine. Not caused by the current iteration's fix — pre-existing. Reference: /app/frontend/app/(tabs)/profile.tsx:17", "testID": "logout-button", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "RN-Web Alert (web-only)", "issue": "Alert.alert is not implemented in react-native-web — logout confirmation dialog never appears on web preview. Recommend a Platform.OS==='web' branch that calls window.confirm or a custom modal. Reference: /app/frontend/app/(tabs)/profile.tsx:17"},
+      {"component": "RN-Web warning (pre-existing)", "issue": "Console warning: 'props.pointerEvents is deprecated. Use style.pointerEvents' — bubbles up from LinearGradient/vector-icons. Non-blocking."},
+      {"component": "RN-Web warning (pre-existing)", "issue": "Console error: 'Invalid DOM property `transform-origin`. Did you mean `transformOrigin`?' — style prop naming. Non-blocking."}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "OPTIONAL (medium): Make logout work on the web preview by branching profile.tsx's logout(): if (Platform.OS === 'web') { if (window.confirm('Log out?')) { await signOut(); router.replace('/login'); } } else { Alert.alert(...) }. On native mobile Alert.alert already works.",
+    "OPTIONAL (carried from iter 1 & 2): silence RN-Web warnings — migrate transform-origin styles to transformOrigin and move deprecated pointerEvents into style objects.",
+    "OPTIONAL (carried from iter 2): server.py has grown large; consider splitting into routers for maintainability."
+  ],
+  "critical_code_review_comments": [
+    "login.tsx race-condition fix is clean and correct — a single useEffect on `user` handles both /(tabs) and /complete-profile targeting, and the redundant `router.replace` inside handleDemo/handleGoogle has been removed. AuthProvider.setUser commit → useEffect fires → router.replace runs → TabsLayout guard now sees a valid `user`. No further changes recommended in login.tsx.",
+    "src/auth.tsx signInDemo does not return {profile_complete}; the seeded demo users all have profile_complete=true in server.py, so the useEffect branch always resolves to /(tabs). Safe as long as the demo seed keeps this invariant."
+  ],
+  "updated_files": [
+    "/app/test_reports/iteration_3.json (new)"
+  ],
+  "success_rate": {"backend": "100% (8/8 auth regression, no new tests needed)", "frontend": "100% of tested flows (3 demo logins + role-aware dashboard + persistence)"},
+  "seed_data_creation": "None new. Reused existing /api/seed (idempotent).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Bug fix for demo-login race condition is verified across all 3 roles (student/teacher/admin) at mobile viewport 390x844 via Expo web preview. TestIDs used: demo-student, demo-teacher, demo-admin, logout-button. Auth persistence works — session_token is written to localStorage by storage.secureSet and re-read on boot. LOGOUT NOTE: Alert.alert is a no-op in RN-Web (confirmed in node_modules), so logout cannot be tested via the web preview until a Platform.OS==='web' branch is added — this is a NEW medium-priority action item flagged this iteration; not caused by the current fix but exposed by explicit logout testing in this iteration's request. Backend health: /api/ 200, /api/auth/demo returns session_token + user for all 3 demo emails, /api/auth/me 200 with the token.",
+  "rca_of_issue": "Original bug: 'not able to login through demo accounts'. Root cause was a race between React state commit (setUser inside signInDemo → AuthContext state update) and imperative navigation (router.replace('/(tabs)') fired on the very next line inside handleDemo). On slower devices the TabsLayout guard mounted and read the stale user=null, triggering <Redirect href='/login' />, which bounced the user back to the Login screen. Fix (verified): handleDemo/handleGoogle no longer navigate imperatively; instead login.tsx has a useEffect subscribed to `user` that fires router.replace only after React commits setUser. TabsLayout now always reads a valid user on mount. Verified in web preview: all 3 demo taps land on the correct role dashboard on the first attempt, no bounce, and page-reload persists the session via the stored token."
+}

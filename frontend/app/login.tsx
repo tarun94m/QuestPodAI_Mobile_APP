@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   View, Text, StyleSheet, Pressable, ScrollView, Alert, ActivityIndicator, Platform,
 } from "react-native";
@@ -12,9 +12,17 @@ import { colors, radii, spacing } from "@/src/theme";
 import { api } from "@/src/api";
 
 export default function Login() {
-  const { signIn, signInDemo } = useAuth();
+  const { user, signIn, signInDemo } = useAuth();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+
+  // Once auth state is committed (user set + profile complete), navigate.
+  // This avoids a race where router.replace fires before React commits setUser.
+  useEffect(() => {
+    if (!user) return;
+    if (user.profile_complete) router.replace("/(tabs)");
+    else router.replace("/complete-profile");
+  }, [user, router]);
 
   const handleGoogle = async () => {
     setBusy(true);
@@ -36,7 +44,8 @@ export default function Login() {
         return;
       }
       const { profile_complete } = await signIn(sid);
-      router.replace(profile_complete ? "/(tabs)" : "/complete-profile");
+      // Navigation handled by useEffect on `user`.
+      void profile_complete;
     } catch (e: any) {
       Alert.alert("Login error", String(e?.message || e));
     } finally {
@@ -47,10 +56,9 @@ export default function Login() {
   const handleDemo = async (role: "student" | "teacher" | "admin") => {
     setBusy(true);
     try {
-      // ensure seed
       try { await api("/seed", { method: "POST" }); } catch {}
       await signInDemo(role);
-      router.replace("/(tabs)");
+      // Navigation handled by useEffect on `user`.
     } catch (e: any) {
       Alert.alert("Demo login failed", String(e?.message || e));
     } finally {
