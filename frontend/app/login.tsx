@@ -26,12 +26,12 @@ export default function Login() {
         setBusy(false);
         return;
       }
-      // parse session_id from either hash or query
-      const raw = result.url.replace("#", "?");
-      const params = new URL(raw).searchParams;
-      const sid = params.get("session_id");
+      // React-Native-safe parsing (URL constructor is unreliable on RN).
+      const raw = result.url;
+      const m = raw.match(/[#?&]session_id=([^&]+)/);
+      const sid = m ? decodeURIComponent(m[1]) : null;
       if (!sid) {
-        Alert.alert("Login failed", "No session id returned.");
+        Alert.alert("Login failed", "Could not read session id from redirect.");
         setBusy(false);
         return;
       }

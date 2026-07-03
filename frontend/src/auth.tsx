@@ -1,4 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import * as Linking from "expo-linking";
+import { Platform } from "react-native";
 import { api, getToken, setToken } from "./api";
 
 export type Role = "student" | "teacher" | "admin";
@@ -11,6 +13,7 @@ export interface User {
   role: Role;
   department: string;
   college: string;
+  institution_slug?: string;
   programme?: string;
   semester?: number;
   phone?: string;
@@ -60,6 +63,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  // Cold start + hot deep-link session_id handling (mobile Google OAuth fallback).
+  useEffect(() => {
+    const handleUrl = async (url: string | null) => {
+      if (!url) return;
+      const m = url.match(/[#?&]session_id=([^&]+)/);
+      if (!m) return;
+      try {
+        const r = await api<{ session_token: string; user: User; profile_complete: boolean }>(
+          "/auth/session",
+          { method: "POST", body: JSON.stringify({ session_id: decodeURIComponent(m[1]) }) }
+        );
+        await setToken(r.session_token);
+        setUser(r.user);
+      } catch (e) {
+        console.log("deep-link login failed", e);
+      }
+    };
+    if (Platform.OS !== "web") {
+      Linking.getInitialURL().then(handleUrl);
+    }
+    const sub = Linking.addEventListener("url", (ev) => handleUrl(ev.url));
+    return () => sub.remove();
+  }, []);
 
   const signIn: AuthCtx["signIn"] = async (session_id) => {
     const r = await api<{ session_token: string; user: User; profile_complete: boolean }>(

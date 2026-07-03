@@ -346,3 +346,98 @@ class TestAI:
                      json={"message": "Hi", "history": []}, timeout=60)
         assert r.status_code == 200
         assert len(r.json()["reply"]) > 0
+
+
+# ─── Payments (MOCKED) ───
+class TestPayments:
+    _order_id = None
+
+    def test_create_order(self, api, student_token):
+        tok, _ = student_token
+        r = api.post(f"{BASE_URL}/api/payments/order", headers=auth(tok),
+                     json={"kind": "placement_processing", "reference_id": "drive_infy",
+                           "amount": 199.0, "currency": "INR",
+                           "description": "TEST_Placement fee"})
+        assert r.status_code == 200, r.text
+        order = r.json()["order"]
+        assert order["status"] == "pending"
+        assert order["gateway"] == "mock"
+        assert order["amount"] == 199.0
+        assert order["kind"] == "placement_processing"
+        TestPayments._order_id = order["id"]
+
+    def test_confirm_order(self, api, student_token):
+        tok, _ = student_token
+        assert TestPayments._order_id
+        r = api.post(f"{BASE_URL}/api/payments/confirm", headers=auth(tok),
+                     json={"order_id": TestPayments._order_id, "method": "upi"})
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["mocked"] is True
+        assert body["receipt"].startswith("RCPT-")
+        assert body["order"]["status"] == "paid"
+        assert body["order"]["method"] == "upi"
+
+    def test_confirm_unknown_order(self, api, student_token):
+        tok, _ = student_token
+        r = api.post(f"{BASE_URL}/api/payments/confirm", headers=auth(tok),
+                     json={"order_id": "does_not_exist", "method": "card"})
+        assert r.status_code == 404
+
+    def test_my_payments_lists_paid(self, api, student_token):
+        tok, _ = student_token
+        r = api.get(f"{BASE_URL}/api/payments/mine", headers=auth(tok))
+        assert r.status_code == 200
+        payments = r.json()["payments"]
+        assert any(p["id"] == TestPayments._order_id and p["status"] == "paid"
+                   for p in payments)
+
+
+# ─── Admissions ───
+class TestAdmissions:
+    def test_apply_and_list(self, api, student_token):
+        tok, _ = student_token
+        r = api.post(f"{BASE_URL}/api/admissions/apply", headers=auth(tok),
+                     json={"programme": "B.Tech CSE",
+                           "college": "TEST_Sample Institute"})
+        assert r.status_code == 200, r.text
+        adm = r.json()["admission"]
+        assert adm["stage"] == "applied"
+        assert adm["fee_paid"] is False
+        assert adm["institution_slug"] == "test-sample-institute"
+
+        r2 = api.get(f"{BASE_URL}/api/admissions/mine", headers=auth(tok))
+        assert r2.status_code == 200
+        assert any(a["id"] == adm["id"] for a in r2.json()["admissions"])
+
+
+# ─── Auth session error path (Google OAuth) ───
+class TestAuthSessionError:
+    def test_invalid_session_id_returns_401(self, api):
+        r = api.post(f"{BASE_URL}/api/auth/session",
+                     json={"session_id": "TEST_invalid_session_id_xyz"})
+        assert r.status_code == 401
+
+
+# ─── Institution multi-tenancy filtering ───
+class TestTenancyFiltering:
+    def test_courses_filtered_or_fallback(self, api, student_token):
+        tok, user = student_token
+        r = api.get(f"{BASE_URL}/api/courses", headers=auth(tok))
+        assert r.status_code == 200
+        courses = r.json()["courses"]
+        # Seed data was backfilled with institution_slug='questpod-institute'
+        # student's slug is derived from their college — either matches or fallback (missing field)
+        assert len(courses) >= 1
+
+    def test_drives_visible(self, api, student_token):
+        tok, _ = student_token
+        r = api.get(f"{BASE_URL}/api/drives", headers=auth(tok))
+        assert r.status_code == 200
+        assert len(r.json()["drives"]) >= 1
+
+    def test_announcements_visible(self, api, student_token):
+        tok, _ = student_token
+        r = api.get(f"{BASE_URL}/api/announcements", headers=auth(tok))
+        assert r.status_code == 200
+        assert len(r.json()["announcements"]) >= 1

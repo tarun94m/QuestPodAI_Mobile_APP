@@ -42,6 +42,12 @@ def uid(prefix: str = "id") -> str:
     return f"{prefix}_{uuid.uuid4().hex[:12]}"
 
 
+def slugify(text: str) -> str:
+    import re
+    s = re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")
+    return s or "default"
+
+
 def _clean(doc: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     if not doc:
         return None
@@ -100,6 +106,7 @@ async def create_session(payload: SessionIn):
             "role": "student",
             "department": "",
             "college": "",
+            "institution_slug": "default",
             "programme": "",
             "semester": 0,
             "phone": "",
@@ -152,6 +159,7 @@ async def complete_profile(payload: ProfileCompleteIn, user=Depends(current_user
         "role": payload.role,
         "department": payload.department,
         "college": payload.college,
+        "institution_slug": slugify(payload.college),
         "programme": payload.programme or "",
         "semester": payload.semester or 1,
         "phone": payload.phone or "",
@@ -217,7 +225,8 @@ class CourseIn(BaseModel):
 
 @api.get("/courses")
 async def list_courses(user=Depends(current_user)):
-    docs = await db.courses.find({}, {"_id": 0}).to_list(500)
+    slug = user.get("institution_slug") or "questpod-institute"
+    docs = await db.courses.find({"$or": [{"institution_slug": slug}, {"institution_slug": {"$exists": False}}]}, {"_id": 0}).to_list(500)
     # attach enrollment / progress for current student
     enrols = {}
     if user["role"] == "student":
@@ -253,6 +262,7 @@ async def create_course(payload: CourseIn, user=Depends(current_user)):
         "id": uid("course"),
         "teacher_id": user["user_id"],
         "teacher_name": user["name"],
+        "institution_slug": user.get("institution_slug") or "default",
         "created_at": now_utc().isoformat(),
     })
     await db.courses.insert_one(dict(doc))
@@ -652,7 +662,10 @@ class AnnouncementIn(BaseModel):
 
 @api.get("/announcements")
 async def list_announcements(user=Depends(current_user)):
-    docs = await db.announcements.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    slug = user.get("institution_slug") or "questpod-institute"
+    docs = await db.announcements.find(
+        {"$or": [{"institution_slug": slug}, {"institution_slug": {"$exists": False}}]},
+        {"_id": 0}).sort("created_at", -1).to_list(100)
     return {"announcements": docs}
 
 
@@ -665,6 +678,7 @@ async def create_announcement(payload: AnnouncementIn, user=Depends(current_user
         "id": uid("ann"),
         "author_id": user["user_id"],
         "author_name": user["name"],
+        "institution_slug": user.get("institution_slug") or "default",
         "created_at": now_utc().isoformat(),
     })
     await db.announcements.insert_one(dict(doc))
@@ -688,7 +702,10 @@ class DriveIn(BaseModel):
 
 @api.get("/drives")
 async def list_drives(user=Depends(current_user)):
-    drives = await db.drives.find({}, {"_id": 0}).sort("created_at", -1).to_list(200)
+    slug = user.get("institution_slug") or "questpod-institute"
+    drives = await db.drives.find(
+        {"$or": [{"institution_slug": slug}, {"institution_slug": {"$exists": False}}]},
+        {"_id": 0}).sort("created_at", -1).to_list(200)
     for d in drives:
         d["applicants_count"] = await db.applications.count_documents({"drive_id": d["id"]})
         if user["role"] == "student":
@@ -707,6 +724,7 @@ async def create_drive(payload: DriveIn, user=Depends(current_user)):
     doc.update({
         "id": uid("drv"),
         "status": "open",
+        "institution_slug": user.get("institution_slug") or "default",
         "created_at": now_utc().isoformat(),
     })
     await db.drives.insert_one(dict(doc))
@@ -865,6 +883,100 @@ async def ai_chat(payload: ChatIn, user=Depends(current_user)):
 
 
 # ═══════════════════════════════════════════════════════════════
+# Payments (MOCKED — no real gateway; simulates Razorpay flow)
+# ═══════════════════════════════════════════════════════════════
+class PaymentOrderIn(BaseModel):
+    kind: str  # "admission_fee" | "placement_processing" | "subscription"
+    reference_id: str = ""
+    amount: float
+    currency: str = "INR"
+    description: str = ""
+
+
+@api.post("/payments/order")
+async def create_payment_order(payload: PaymentOrderIn, user=Depends(current_user)):
+    """MOCK: creates a pending order — no real gateway is called."""
+    order_id = uid("mock_order")
+    doc = payload.dict()
+    doc.update({
+        "id": order_id,
+        "user_id": user["user_id"],
+        "user_name": user["name"],
+        "institution_slug": user.get("institution_slug") or "default",
+        "status": "pending",
+        "gateway": "mock",
+        "created_at": now_utc().isoformat(),
+    })
+    await db.payments.insert_one(dict(doc))
+    doc.pop("_id", None)
+    return {"order": doc}
+
+
+class PaymentConfirmIn(BaseModel):
+    order_id: str
+    method: str = "card"  # card | upi | netbanking (all mocked)
+
+
+@api.post("/payments/confirm")
+async def confirm_payment(payload: PaymentConfirmIn, user=Depends(current_user)):
+    """MOCK: instantly marks order as paid and returns a fake receipt."""
+    order = await db.payments.find_one({"id": payload.order_id, "user_id": user["user_id"]}, {"_id": 0})
+    if not order:
+        raise HTTPException(404, "Order not found")
+    receipt = f"RCPT-{uuid.uuid4().hex[:10].upper()}"
+    await db.payments.update_one(
+        {"id": payload.order_id},
+        {"$set": {
+            "status": "paid",
+            "method": payload.method,
+            "receipt": receipt,
+            "paid_at": now_utc().isoformat(),
+        }},
+    )
+    order.update({"status": "paid", "method": payload.method, "receipt": receipt})
+    return {"order": order, "receipt": receipt, "mocked": True}
+
+
+@api.get("/payments/mine")
+async def my_payments(user=Depends(current_user)):
+    docs = await db.payments.find({"user_id": user["user_id"]}, {"_id": 0}).sort("created_at", -1).to_list(50)
+    return {"payments": docs}
+
+
+# ═══════════════════════════════════════════════════════════════
+# Admissions (simple pipeline + mock fee)
+# ═══════════════════════════════════════════════════════════════
+class AdmissionApplyIn(BaseModel):
+    programme: str
+    college: str
+
+
+@api.post("/admissions/apply")
+async def apply_admission(payload: AdmissionApplyIn, user=Depends(current_user)):
+    doc = {
+        "id": uid("adm"),
+        "user_id": user["user_id"],
+        "user_name": user["name"],
+        "user_email": user["email"],
+        "programme": payload.programme,
+        "college": payload.college,
+        "institution_slug": slugify(payload.college),
+        "stage": "applied",  # applied -> shortlisted -> offer_sent -> fee_paid -> enrolled
+        "fee_paid": False,
+        "created_at": now_utc().isoformat(),
+    }
+    await db.admissions.insert_one(dict(doc))
+    doc.pop("_id", None)
+    return {"admission": doc}
+
+
+@api.get("/admissions/mine")
+async def my_admissions(user=Depends(current_user)):
+    docs = await db.admissions.find({"user_id": user["user_id"]}, {"_id": 0}).to_list(50)
+    return {"admissions": docs}
+
+
+# ═══════════════════════════════════════════════════════════════
 # Analytics (admin)
 # ═══════════════════════════════════════════════════════════════
 @api.get("/analytics/overview")
@@ -931,28 +1043,33 @@ async def seed_data():
     demo_users = [
         {"user_id": "user_admin_demo", "email": "admin@questpod.ai", "name": "Admin User",
          "picture": "", "role": "admin", "department": "Administration",
-         "college": "QuestPod Institute", "profile_complete": True,
+         "college": "QuestPod Institute", "institution_slug": "questpod-institute",
+         "profile_complete": True,
          "xp": 0, "level": "Master", "streak": 0, "created_at": now_utc(), "last_login": now_utc()},
         {"user_id": teacher_id, "email": "teacher@questpod.ai", "name": "Dr. Priya Sharma",
          "picture": "", "role": "teacher", "department": "Computer Science",
-         "college": "QuestPod Institute", "employee_id": "EMP001",
+         "college": "QuestPod Institute", "institution_slug": "questpod-institute",
+         "employee_id": "EMP001",
          "profile_complete": True, "xp": 0, "level": "Expert",
          "created_at": now_utc(), "last_login": now_utc()},
         {"user_id": student_id, "email": "student@questpod.ai", "name": "Rahul Verma",
          "picture": "", "role": "student", "department": "Computer Science",
-         "college": "QuestPod Institute", "student_id": "STU2026001",
+         "college": "QuestPod Institute", "institution_slug": "questpod-institute",
+         "student_id": "STU2026001",
          "programme": "B.Tech CSE", "semester": 5, "profile_complete": True,
          "xp": 420, "level": "Scholar", "streak": 7,
          "created_at": now_utc(), "last_login": now_utc()},
         {"user_id": "user_student_2", "email": "ananya@questpod.ai", "name": "Ananya Patel",
          "picture": "", "role": "student", "department": "Computer Science",
-         "college": "QuestPod Institute", "student_id": "STU2026002",
+         "college": "QuestPod Institute", "institution_slug": "questpod-institute",
+         "student_id": "STU2026002",
          "programme": "B.Tech CSE", "semester": 5, "profile_complete": True,
          "xp": 380, "level": "Scholar", "streak": 5,
          "created_at": now_utc(), "last_login": now_utc()},
         {"user_id": "user_student_3", "email": "arjun@questpod.ai", "name": "Arjun Kumar",
          "picture": "", "role": "student", "department": "Computer Science",
-         "college": "QuestPod Institute", "student_id": "STU2026003",
+         "college": "QuestPod Institute", "institution_slug": "questpod-institute",
+         "student_id": "STU2026003",
          "programme": "B.Tech CSE", "semester": 5, "profile_complete": True,
          "xp": 250, "level": "Learner", "streak": 2,
          "created_at": now_utc(), "last_login": now_utc()},
@@ -983,6 +1100,7 @@ async def seed_data():
          "created_at": now_utc().isoformat()},
     ]
     for c in courses:
+        c["institution_slug"] = "questpod-institute"
         await db.courses.insert_one(dict(c))
 
     # enrollments
@@ -1104,6 +1222,7 @@ async def seed_data():
          "status": "open", "created_at": now_utc().isoformat()},
     ]
     for d in drives:
+        d["institution_slug"] = "questpod-institute"
         await db.drives.insert_one(dict(d))
 
     # announcements
@@ -1122,6 +1241,7 @@ async def seed_data():
          "created_at": now_utc().isoformat()},
     ]
     for a in anns:
+        a["institution_slug"] = "questpod-institute"
         await db.announcements.insert_one(dict(a))
 
     # notifications

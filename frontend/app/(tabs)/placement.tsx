@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Alert, RefreshControl } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { api } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { colors, radii, spacing } from "@/src/theme";
@@ -9,6 +10,7 @@ import { EmptyState } from "@/src/widgets";
 
 export default function Placement() {
   const { user } = useAuth();
+  const router = useRouter();
   const [drives, setDrives] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refresh, setRefresh] = useState(false);
@@ -80,11 +82,28 @@ export default function Placement() {
                   <Text style={[styles.applyText, { color: colors.success }]}>Applied · {d.application?.status}</Text>
                 </View>
               ) : (
-                <Pressable testID={`apply-${d.id}`} onPress={() => apply(d.id)}
-                           disabled={!eligible}
-                           style={[styles.applyBtn, !eligible && { backgroundColor: colors.border }]}>
-                  <Text style={styles.applyText}>Apply now</Text>
-                </Pressable>
+                <View style={{ flexDirection: "row", gap: spacing.sm, marginTop: spacing.md }}>
+                  <Pressable testID={`pay-and-apply-${d.id}`}
+                             onPress={() => router.push({
+                               pathname: "/pay",
+                               params: {
+                                 kind: "placement_processing",
+                                 amount: "199",
+                                 ref: `Drive-${d.company}`,
+                                 title: `${d.company} · Processing fee`,
+                               },
+                             } as any)}
+                             disabled={!eligible}
+                             style={[styles.applyBtn, { flex: 1, backgroundColor: colors.warning }, !eligible && { opacity: 0.5 }]}>
+                    <MaterialCommunityIcons name="credit-card-outline" size={16} color="#fff" />
+                    <Text style={styles.applyText}>Pay ₹199 fee</Text>
+                  </Pressable>
+                  <Pressable testID={`apply-${d.id}`} onPress={() => apply(d.id)}
+                             disabled={!eligible}
+                             style={[styles.applyBtn, { flex: 1 }, !eligible && { backgroundColor: colors.border }]}>
+                    <Text style={styles.applyText}>Apply</Text>
+                  </Pressable>
+                </View>
               )}
             </View>
           );

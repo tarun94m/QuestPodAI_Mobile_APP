@@ -8,9 +8,12 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { api } from "@/src/api";
 import { colors, radii, spacing } from "@/src/theme";
 import { RingChart } from "@/src/widgets";
+import { exportPdf, resumeHtml } from "@/src/pdf";
+import { useAuth } from "@/src/auth";
 
 export default function Resume() {
   const router = useRouter();
+  const { user } = useAuth();
   const [resume, setResume] = useState(
     "Rahul Verma\nB.Tech Computer Science, Sem 5\n\nSkills: Java, Python, React, MongoDB\n\nProjects:\n- E-commerce API with FastAPI\n- Task manager mobile app in React Native\n\nExperience:\n- Summer intern at TCS, 2024\n"
   );
@@ -56,6 +59,13 @@ export default function Resume() {
             {busy ? <ActivityIndicator color="#fff" /> :
               <><MaterialCommunityIcons name="creation" size={18} color="#fff" />
                 <Text style={styles.analyzeText}>Analyse with AI</Text></>}
+          </Pressable>
+
+          <Pressable testID="resume-download-pdf"
+                     onPress={() => exportPdf(resumeHtml(user, resume, role, result || {}), "questpodai-resume")}
+                     style={styles.pdfBtn}>
+            <MaterialCommunityIcons name="download" size={18} color={colors.brand} />
+            <Text style={styles.pdfText}>Download resume PDF</Text>
           </Pressable>
 
           {result && (
@@ -126,6 +136,12 @@ const styles = StyleSheet.create({
     paddingVertical: 14, alignItems: "center", flexDirection: "row", justifyContent: "center", gap: 8,
   },
   analyzeText: { color: "#fff", fontWeight: "700", fontSize: 15 },
+  pdfBtn: {
+    marginTop: spacing.md, flexDirection: "row", alignItems: "center", justifyContent: "center",
+    gap: 8, paddingVertical: 12, borderRadius: radii.pill,
+    borderWidth: 1, borderColor: colors.brand,
+  },
+  pdfText: { color: colors.brand, fontWeight: "700" },
   resultBox: {
     marginTop: spacing.xl, padding: spacing.lg, backgroundColor: colors.surface2,
     borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border,

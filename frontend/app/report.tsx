@@ -8,6 +8,7 @@ import { api } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { colors, radii, spacing, gradeFromPct } from "@/src/theme";
 import { RingChart, GradeBadge } from "@/src/widgets";
+import { exportPdf, reportHtml } from "@/src/pdf";
 
 export default function AcademicReport() {
   const router = useRouter();
@@ -85,11 +86,15 @@ export default function AcademicReport() {
         })}
 
         <View style={styles.actionBar}>
-          <Pressable testID="report-share-button" style={styles.actionBtn}>
+          <Pressable testID="report-share-button"
+                     onPress={() => exportPdf(reportHtml(user, marks, combined, totalPct), "questpodai-report")}
+                     style={styles.actionBtn}>
             <MaterialCommunityIcons name="share-variant" size={18} color={colors.brand} />
             <Text style={styles.actionText}>Share</Text>
           </Pressable>
-          <Pressable testID="report-download-button" style={[styles.actionBtn, { backgroundColor: colors.brand }]}>
+          <Pressable testID="report-download-button"
+                     onPress={() => exportPdf(reportHtml(user, marks, combined, totalPct), "questpodai-report")}
+                     style={[styles.actionBtn, { backgroundColor: colors.brand }]}>
             <MaterialCommunityIcons name="download" size={18} color="#fff" />
             <Text style={[styles.actionText, { color: "#fff" }]}>Download PDF</Text>
           </Pressable>

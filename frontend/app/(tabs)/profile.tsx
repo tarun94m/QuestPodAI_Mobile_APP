@@ -48,6 +48,7 @@ export default function Profile() {
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Academic details</Text>
             <Info label="College" value={user.college} />
+            <Info label="Institution ID" value={(user as any).institution_slug || "—"} />
             <Info label="Department" value={user.department} />
             {user.role === "student" && <>
               <Info label="Programme" value={user.programme || "—"} />
