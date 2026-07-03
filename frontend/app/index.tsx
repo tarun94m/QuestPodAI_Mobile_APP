@@ -1,30 +1,38 @@
-import { Text, View, StyleSheet, Image } from "react-native";
-
-const EXPO_PUBLIC_BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+import { useEffect } from "react";
+import { View, Text, StyleSheet, ActivityIndicator } from "react-native";
+import { useRouter } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
+import { useAuth } from "@/src/auth";
+import { colors } from "@/src/theme";
 
 export default function Index() {
-  console.log(EXPO_PUBLIC_BACKEND_URL, "EXPO_PUBLIC_BACKEND_URL");
+  const router = useRouter();
+  const { user, loading } = useAuth();
+
+  useEffect(() => {
+    if (loading) return;
+    if (!user) {
+      router.replace("/login");
+    } else if (!user.profile_complete) {
+      router.replace("/complete-profile");
+    } else {
+      router.replace("/(tabs)");
+    }
+  }, [user, loading, router]);
 
   return (
-    <View style={styles.container}>
-      <Image
-        source={require("../assets/images/app-image.png")}
-        style={styles.image}
-      />
-    </View>
+    <LinearGradient colors={[colors.brand, colors.brand2]} style={styles.container}>
+      <Text style={styles.logo}>QuestPodAI</Text>
+      <Text style={styles.tagline}>Academic Intelligence Platform</Text>
+      <Text style={styles.sub}>Admit · Teach · Track · Coach · Place</Text>
+      <ActivityIndicator color="#fff" style={{ marginTop: 24 }} />
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#0c0c0c",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  image: {
-    width: "100%",
-    height: "100%",
-    resizeMode: "contain",
-  },
+  container: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
+  logo: { fontSize: 42, fontWeight: "800", color: "#fff", letterSpacing: -1 },
+  tagline: { fontSize: 16, color: "#fff", marginTop: 8, opacity: 0.95 },
+  sub: { fontSize: 12, color: "#fff", marginTop: 6, opacity: 0.75, letterSpacing: 1 },
 });
