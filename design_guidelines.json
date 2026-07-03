@@ -1,0 +1,138 @@
+{
+  "app_name": "QuestPodAI",
+  "personality": "2 Material You / Expressive LIGHT or DARK",
+  "personality_one_liner": "A highly intelligent, role-aware academic ecosystem that feels modern, encouraging, and effortlessly fluid.",
+  "color": {
+    "surface": "#F8FAFC", 
+    "onSurface": "#0F172A",
+    "surfaceSecondary": "#FFFFFF", 
+    "onSurfaceSecondary": "#334155",
+    "surfaceTertiary": "#F1F5F9", 
+    "onSurfaceTertiary": "#475569",
+    "surfaceInverse": "#1E1B4B", 
+    "onSurfaceInverse": "#F1F5F9",
+    "brand": "#4F46E5",
+    "brandPrimary": "#4F46E5", 
+    "onBrandPrimary": "#FFFFFF",
+    "brandSecondary": "#7C3AED", 
+    "onBrandSecondary": "#FFFFFF",
+    "brandTertiary": "#0D9488", 
+    "onBrandTertiary": "#FFFFFF",
+    "success": "#16A34A", 
+    "onSuccess": "#FFFFFF",
+    "warning": "#D97706", 
+    "onWarning": "#FFFFFF",
+    "error": "#DC2626", 
+    "onError": "#FFFFFF",
+    "info": "#0D9488", 
+    "onInfo": "#FFFFFF",
+    "border": "#E2E8F0", 
+    "borderStrong": "#94A3B8", 
+    "divider": "#CBD5E1",
+    "surfaceDark": "#1E1B4B",
+    "onSurfaceDark": "#F8FAFC",
+    "surfaceSecondaryDark": "#2D2A5E",
+    "onSurfaceSecondaryDark": "#CBD5E1",
+    "surfaceTertiaryDark": "#3B3870",
+    "onSurfaceTertiaryDark": "#94A3B8"
+  },
+  "typography": {
+    "displayFontFamily": "DM Sans",
+    "textFontFamily": "DM Sans",
+    "scale": { "sm": 12, "base": 14, "lg": 16, "xl": 20, "2xl": 24 }
+  },
+  "spacing": { 
+    "rule": "Generous tonal spacing for M3. Use safe-area for root. Pad content lists to not sit under floating FABs or bottom navigation.", 
+    "xs": 4, "sm": 8, "md": 12, "lg": 16, "xl": 24, "2xl": 32, "3xl": 48 
+  },
+  "radius_tokens": { "sm": 6, "md": 12, "lg": 20, "pill": 999 },
+  "shadow_tier": "0",
+  "navigation": "bottom_tabs",
+  "icon_set": "MaterialCommunityIcons",
+  "glassmorphism": {
+    "enabled": "true",
+    "do's": ["Bottom tab bar (when content scrolls behind)", "Floating action buttons over brandTertiary tint", "Featured AI Hub cards frosted overlay"],
+    "dont's": ["Body text regions", "Form fields", "Every list row"]
+  },
+  "platform_libraries": {
+    "glass": {
+      "ios": "expo-blur",
+      "android": "expo-blur",
+      "low_end_android_fallback": "solid surfaceSecondary"
+    },
+    "image": "expo-image",
+    "blur": "expo-blur",
+    "bottom_sheet": "@gorhom/bottom-sheet",
+    "animation": "react-native-reanimated",
+    "gesture": "react-native-gesture-handler"
+  },
+  "screens": [
+    { 
+      "name": "Dashboard (Role-Aware)", 
+      "purpose": "A personalized anchor displaying critical alerts, classes, and performance stats via MatchScoreBadge and RoundStatusStepper.", 
+      "states": { 
+        "loading": "Shimmer skeletons for classes and tasks.", 
+        "empty": "Illustration of an empty desk with 'You are all caught up for today!'", 
+        "error": "Cannot load dashboard. Retry button." 
+      }, 
+      "layout": "App bar at top with User Avatar and Notification bell. Hero section with welcome message and a summary card (using MatchScoreBadge). Below, a horizontally scrollable list of today's timetable grid. Vertical list of actionable items (Kanban chips for admissions, RoundStatusStepper for tasks). Sticky Extended FAB at bottom right for primary quick action ('Join Class' or 'Add Marks')."
+    },
+    { 
+      "name": "AI Hub", 
+      "purpose": "Central portal for AI Academic Coach, Resume Builder, and AI Mock Interview.", 
+      "states": { 
+        "loading": "Pulsing brandPrimary and brandSecondary gradient skeletons.", 
+        "empty": "No AI tools available right now.", 
+        "error": "AI Engine disconnected. Retry." 
+      }, 
+      "layout": "Hero image (abstract 3D shapes) with a gradient scrim and overlapping 'Ask AI Coach' search/input bar. 2-column grid of AI Features (Mock Interview, Resume Builder) using large tactile cards with tinted icon containers. Gamification XP bar prominently displayed at the top."
+    },
+    { 
+      "name": "AI Mock Interview", 
+      "purpose": "Voice-first practice environment offering real-time feedback and scoring.", 
+      "states": { 
+        "loading": "Connecting to AI interviewer...", 
+        "empty": "Select a role or enter a portfolio URL to generate questions.", 
+        "error": "Microphone permission required." 
+      }, 
+      "layout": "Immersive split-screen layout. Top 40% shows a clean, minimalist avatar or pulsing AI visualizer on a dark surface. Bottom 60% contains a large waveform component, the current transcribed question, and a prominent Voice/Mic FAB in the bottom center. After answering, display a GradeBadge style score (1-10) with expandable feedback text."
+    },
+    { 
+      "name": "Marks & Attendance", 
+      "purpose": "Data-heavy view for tracking academic progress with GradeBadges and CustomPainter rings.", 
+      "states": { 
+        "loading": "Loading academic records...", 
+        "empty": "No records uploaded yet.", 
+        "error": "Failed to sync university data." 
+      }, 
+      "layout": "Segmented control at the top to toggle 'Marks' and 'Attendance'. Marks view: List of courses with Custom GradeBadge (O/A+/A/B+/B/C/F) mapped to palette colors. Attendance view: Calendar grid at the top, below it a CustomPainter ring displaying % completion."
+    }
+  ],
+  "images": {
+    "dashboard_hero": { 
+      "url": "https://images.unsplash.com/photo-1767102060241-130cb9260718?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2OTF8MHwxfHNlYXJjaHwxfHxzdHVkZW50JTIwc3R1ZHlpbmclMjBsYXB0b3AlMjBsaWJyYXJ5JTIwbW9kZXJufGVufDB8fHx8MTc4MzA2NDE3MHww&ixlib=rb-4.1.0&q=85", 
+      "alt": "Student studying in a modern library" 
+    },
+    "ai_hub_hero": { 
+      "url": "https://images.unsplash.com/photo-1671869203882-4831eea60268?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2OTV8MHwxfHNlYXJjaHwyfHxhYnN0cmFjdCUyMGdlb21ldHJpYyUyMDNEJTIwc2hhcGVzJTIwZWR1Y2F0aW9uJTIwaW5kaWdvfGVufDB8fHx8MTc4MzA2NDE3MXww&ixlib=rb-4.1.0&q=85", 
+      "alt": "Abstract 3D geometric shapes in indigo and pink" 
+    }
+  },
+  "instructions_to_main_agent": [
+    "Strictly follow the user's provided palette: Indigo (#4F46E5), Violet (#7C3AED), Teal (#0D9488), Amber (#D97706), Green (#16A34A), Red (#DC2626), Dark Navy (#1E1B4B).",
+    "Use DM Sans (all weights up to 500) for all typography.",
+    "Implement the requested reusable widgets: GradeBadge for marks, CustomPainter ring for attendance %, RoundStatusStepper for progress tracking, MatchScoreBadge for placement matching, and KanbanStageChip for admissions pipelines.",
+    "Apply Material Design 3 (M3) principles: tonal elevation instead of harsh shadows, pill-shaped FABs, button groups, and fluid responsive layouts.",
+    "For the AI Mock Interview, prioritize a voice-first interaction model with a prominent microphone FAB, real-time waveform, and clear scoring rubric output.",
+    "Support role-aware bottom tabs (5 for Student/Teacher, 4 for Admin) and ensure the dashboard layout shifts its primary CTAs based on the logged-in role.",
+    "Ensure dark mode uses Dark Navy (#1E1B4B) as the base surface, avoiding pure black for better OLED eye comfort and adherence to the user's spec.",
+    "Use expo-linear-gradient as a scrim under any text overlaying images to guarantee WCAG contrast."
+  ],
+  "haptics": {
+    "primary_button_press": "impactLight",
+    "tab_change": "selection",
+    "grade_or_score_reveal": "notificationSuccess",
+    "mock_interview_mic_toggle": "impactMedium",
+    "kanban_stage_move": "impactMedium"
+  }
+}
